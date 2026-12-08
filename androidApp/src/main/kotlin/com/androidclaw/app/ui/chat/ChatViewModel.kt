@@ -7,6 +7,7 @@ import com.androidclaw.shared.agent.AgentEvent
 import com.androidclaw.shared.agent.AgentLoop
 import com.androidclaw.shared.memory.ConversationRepository
 import com.androidclaw.shared.models.MessageUiModel
+import com.androidclaw.app.analytics.FirebaseAnalyticsTracker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -26,7 +27,8 @@ class ChatViewModel(
     private val conversationRepo: ConversationRepository,
     val conversationId: String,
     private val apiKeyProvider: () -> String = { "" },
-    private val llmConfigProvider: () -> LlmConfig = { LlmConfig() }
+    private val llmConfigProvider: () -> LlmConfig = { LlmConfig() },
+    private val analytics: FirebaseAnalyticsTracker? = null
 ) : ViewModel() {
 
     val messages: StateFlow<List<MessageUiModel>> = conversationRepo
@@ -87,6 +89,7 @@ class ChatViewModel(
             _isLoading.value = true
             _streamingText.value = ""
             _activeToolName.value = null
+            analytics?.coreActionStarted()
 
             try {
                 val currentApiKey = apiKeyProvider().takeIf { it.isNotBlank() }
@@ -114,6 +117,7 @@ class ChatViewModel(
                             Log.i(TAG, "Message complete, length=${event.fullText.length}")
                             _streamingText.value = ""
                             lastFailedMessage = null
+                            analytics?.coreActionCompleted()
                         }
                         is AgentEvent.Error -> {
                             Log.e(TAG, "Agent error: ${event.throwable.message}", event.throwable)
@@ -138,6 +142,11 @@ class ChatViewModel(
     }
 
     private suspend fun handleError(text: String, error: Throwable, attempt: Int) {
+        val errorCode = errorCode(error)
+        analytics?.apiError(
+            if (llmConfigProvider().provider == "custom_server") "local_llm" else "claude_messages",
+            statusCode(error)
+        )
         val isNetworkError = error.message?.let {
             it.contains("connect", ignoreCase = true) ||
                 it.contains("timeout", ignoreCase = true) ||
@@ -166,6 +175,22 @@ class ChatViewModel(
             Log.e(TAG, "Final error (attempt $attempt): $friendlyMessage", error)
             _errorMessage.value = friendlyMessage
             _streamingText.value = ""
+            analytics?.coreActionFailed(errorCode)
+            analytics?.errorShown(errorCode)
         }
     }
+
+    private fun errorCode(error: Throwable): String = when {
+        error.message?.contains("401") == true -> "unauthorized"
+        error.message?.contains("429") == true -> "rate_limited"
+        error.message?.contains("500") == true || error.message?.contains("529") == true -> "server_error"
+        error.message?.contains("timeout", ignoreCase = true) == true -> "timeout"
+        error.message?.contains("connect", ignoreCase = true) == true ||
+            error.message?.contains("network", ignoreCase = true) == true ||
+            error.message?.contains("refused", ignoreCase = true) == true -> "network_error"
+        else -> "unknown_error"
+    }
+
+    private fun statusCode(error: Throwable): String =
+        Regex("\\b([1-5]\\d{2})\\b").find(error.message.orEmpty())?.groupValues?.get(1) ?: "network_error"
 }

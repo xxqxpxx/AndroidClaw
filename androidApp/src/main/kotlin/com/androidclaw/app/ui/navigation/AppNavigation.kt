@@ -9,6 +9,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import com.androidclaw.app.settings.SettingsManager
 import com.androidclaw.app.ui.chat.ChatScreen
@@ -25,11 +26,23 @@ import org.koin.compose.koinInject
 @Composable
 fun AppNavigation(shortcutRoute: String? = null) {
     val navController = rememberNavController()
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val analytics = koinInject<com.androidclaw.app.analytics.FirebaseAnalyticsTracker>()
     val settingsManager = koinInject<SettingsManager>()
     val conversationRepo = koinInject<ConversationRepository>()
     val onboardingCompleted by settingsManager.onboardingCompleted.collectAsState()
 
     val startDestination = if (onboardingCompleted) "conversations" else "onboarding"
+
+    LaunchedEffect(currentBackStackEntry?.destination?.route) {
+        currentBackStackEntry?.destination?.route?.let { route ->
+            val screen = route.replace("/{conversationId}", "").replace('/', '_')
+            analytics.pageViewed(screen)
+            if (screen in setOf("search", "settings", "settings_models", "settings_tools", "settings_stats", "settings_persona")) {
+                analytics.featureUsed(screen)
+            }
+        }
+    }
 
     // Handle shortcut intents
     LaunchedEffect(shortcutRoute) {

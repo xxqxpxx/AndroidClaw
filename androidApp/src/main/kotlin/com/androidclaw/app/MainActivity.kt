@@ -11,10 +11,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.androidclaw.app.shortcuts.AppShortcuts
+import com.androidclaw.app.analytics.FirebaseAnalyticsTracker
 import com.androidclaw.app.ui.navigation.AppNavigation
 import com.androidclaw.app.ui.theme.AndroidClawTheme
 
 class MainActivity : ComponentActivity() {
+
+    private val analytics by lazy { FirebaseAnalyticsTracker(this) }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -23,6 +26,8 @@ class MainActivity : ComponentActivity() {
         val denied = results.filter { !it.value }.keys.map { it.substringAfterLast('.') }
         Log.i(TAG, "Permissions granted: $granted")
         if (denied.isNotEmpty()) Log.w(TAG, "Permissions denied: $denied")
+        granted.forEach { analytics.permissionChanged(it.toAnalyticsPermissionType(), true) }
+        denied.forEach { analytics.permissionChanged(it.toAnalyticsPermissionType(), false) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,6 +48,11 @@ class MainActivity : ComponentActivity() {
                 AppNavigation(shortcutRoute = startRoute)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        analytics.trackSpecialPermissionStates(this)
     }
 
     private fun requestEssentialPermissions() {
@@ -89,5 +99,11 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+    }
+
+    private fun String.toAnalyticsPermissionType(): String = when (this) {
+        "RECORD_AUDIO" -> "microphone"
+        "POST_NOTIFICATIONS" -> "notification"
+        else -> lowercase()
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.androidclaw.app.settings.SettingsManager
+import com.androidclaw.app.analytics.FirebaseAnalyticsTracker
 import com.androidclaw.app.ui.components.CatMascot
 import com.androidclaw.app.ui.components.CatState
 import kotlinx.coroutines.launch
@@ -26,6 +27,7 @@ fun OnboardingScreen(
     onComplete: () -> Unit
 ) {
     val settings = koinInject<SettingsManager>()
+    val analytics = koinInject<FirebaseAnalyticsTracker>()
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { 4 })
 
@@ -33,6 +35,10 @@ fun OnboardingScreen(
     var apiKey by remember { mutableStateOf(settings.apiKey.value) }
     var localServerUrl by remember { mutableStateOf(settings.localLlmUrl.value) }
     var localServerModel by remember { mutableStateOf(settings.localLlmModel.value) }
+
+    LaunchedEffect(pagerState.currentPage) {
+        analytics.onboardingStepViewed(pagerState.currentPage + 1)
+    }
 
     Scaffold { paddingValues ->
         Column(
@@ -94,6 +100,7 @@ fun OnboardingScreen(
                     Button(
                         onClick = {
                             settings.setLlmProvider(selectedProvider)
+                            analytics.modelSelected(selectedProvider)
                             when (selectedProvider) {
                                 "claude" -> settings.setApiKey(apiKey)
                                 "on_device" -> { /* model download handled in settings later */ }
@@ -103,6 +110,7 @@ fun OnboardingScreen(
                                 }
                             }
                             settings.setOnboardingCompleted(true)
+                            analytics.onboardingCompleted()
                             onComplete()
                         }
                     ) { Text("Get Started") }
