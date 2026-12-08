@@ -3,6 +3,7 @@ package com.androidclaw.app
 import android.app.Application
 import android.util.Log
 import com.androidclaw.app.admin.DeviceAdminManager
+import com.androidclaw.app.analytics.FirebaseAnalyticsTracker
 import com.androidclaw.app.audio.SoundManager
 import com.androidclaw.app.haptics.HapticManager
 import com.androidclaw.app.llm.ModelDownloadManager
@@ -23,10 +24,12 @@ class AndroidClawApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Log.i(TAG, "App starting")
+        FirebaseAnalyticsTracker(this).appOpened()
 
         initCrashlytics()
 
         val appModule = module {
+            single { FirebaseAnalyticsTracker(get()) }
             single { SettingsManager(get()) }
             single { HapticManager(get(), get()) }
             single<DeviceActionBridge> { AndroidDeviceActionBridge(get()) }
