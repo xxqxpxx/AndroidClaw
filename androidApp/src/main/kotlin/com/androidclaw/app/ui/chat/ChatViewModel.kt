@@ -143,10 +143,6 @@ class ChatViewModel(
 
     private suspend fun handleError(text: String, error: Throwable, attempt: Int) {
         val errorCode = errorCode(error)
-        analytics?.apiError(
-            if (llmConfigProvider().provider == "custom_server") "local_llm" else "claude_messages",
-            statusCode(error)
-        )
         val isNetworkError = error.message?.let {
             it.contains("connect", ignoreCase = true) ||
                 it.contains("timeout", ignoreCase = true) ||
@@ -162,6 +158,10 @@ class ChatViewModel(
             executeWithRetry(text, attempt + 1)
         } else {
             lastFailedMessage = text
+            analytics?.apiError(
+                if (llmConfigProvider().provider == "custom_server") "local_llm" else "claude_messages",
+                statusCode(error)
+            )
             val friendlyMessage = when {
                 isNetworkError && apiKeyProvider().isBlank() ->
                     "No API key set. Go to Settings and enter your Anthropic API key."

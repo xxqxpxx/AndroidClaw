@@ -53,4 +53,4 @@ The implementation in this branch follows the plan above. The event-to-source ma
 
 ## Verification notes
 
-The required Gradle verification and final diff review are recorded in `RESULT.md` and the pull request description. Firebase DebugView requires the owner's existing real Firebase configuration, which is not present in this clone.
+The required Gradle verification and final diff review are recorded in the pull request description. Firebase DebugView requires the owner's existing real Firebase configuration, which is not present in this clone.

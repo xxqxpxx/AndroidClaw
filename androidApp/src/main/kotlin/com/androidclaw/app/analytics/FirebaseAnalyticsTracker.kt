@@ -30,7 +30,7 @@ class FirebaseAnalyticsTracker(context: Context) {
         val states = mapOf(
             "accessibility" to isAccessibilityEnabled(context),
             "overlay" to Settings.canDrawOverlays(context),
-            "notification" to NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+            "notification_listener" to NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
         )
         states.forEach { (type, granted) ->
             val key = "permission_state_$type"
