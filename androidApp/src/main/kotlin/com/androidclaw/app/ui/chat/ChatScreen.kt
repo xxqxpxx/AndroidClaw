@@ -52,6 +52,7 @@ fun ChatScreen(
     val agentLoop = koinInject<com.androidclaw.shared.agent.AgentLoop>()
     val conversationRepo = koinInject<com.androidclaw.shared.memory.ConversationRepository>()
     val settings = koinInject<com.androidclaw.app.settings.SettingsManager>()
+    val analytics = koinInject<com.androidclaw.app.analytics.FirebaseAnalyticsTracker>()
     val context = LocalContext.current
 
     val viewModel = remember {
@@ -66,7 +67,8 @@ fun ChatScreen(
                     localModel = settings.localLlmModel.value,
                     localApiKey = settings.localLlmApiKey.value
                 )
-            }
+            },
+            analytics = analytics
         )
     }
 
